@@ -113,6 +113,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const checkout = await AdyenCheckout({
                 environment: 'test', // Using test environment
                 clientKey: clientKey,
+                showPayButton: false,
                 locale: 'en_US',
                 session: {
                     id: sessionData.sessionId,
@@ -138,6 +139,71 @@ document.addEventListener('DOMContentLoaded', () => {
                         }
                     }
                 },
+
+                // onSubmit: async (state, component, actions) => {
+                //     try {
+                //         console.log('onSubmit', state);
+                //
+                //         // Make a POST /payments request to your server
+                //         const paymentRequest = {
+                //             amount: {
+                //                 currency: currency,
+                //                 value: amount * 100 // Convert to minor units
+                //             },
+                //             paymentMethod: state.data.paymentMethod,
+                //             shopperReference: shopperReference,
+                //             countryCode: countryCode,
+                //             enableRecurring: enableRecurring,
+                //             browserInfo: state.data.browserInfo,
+                //             returnUrl: `${window.location.origin}/advanced/result`
+                //         };
+                //
+                //         const result = await fetch('/advanced/api/payments', {
+                //             method: 'POST',
+                //             headers: {
+                //                 'Content-Type': 'application/json',
+                //             },
+                //             body: JSON.stringify(paymentRequest)
+                //         });
+                //
+                //         if (!result.ok) {
+                //             throw new Error('Payment request failed');
+                //         }
+                //
+                //         const paymentResult = await result.json();
+                //
+                //         // If the /payments request from your server fails, or if an unexpected error occurs
+                //         if (!paymentResult.resultCode) {
+                //             actions.reject();
+                //             return;
+                //         }
+                //
+                //         const {
+                //             resultCode,
+                //             action,
+                //             order,
+                //             donationToken
+                //         } = paymentResult;
+                //
+                //         // Handle final payment result if no action required
+                //         if (!action) {
+                //             handlePaymentResult(paymentResult);
+                //             return;
+                //         }
+                //
+                //         // You must call this, even if the result of the payment is unsuccessful
+                //         actions.resolve({
+                //             resultCode,
+                //             action,
+                //             order,
+                //             donationToken,
+                //         });
+                //     } catch (error) {
+                //         console.error("onSubmit error:", error);
+                //         actions.reject();
+                //     }
+                // },
+
                 onAdditionalDetails: (state, component) => {
                     console.log('onAdditionalDetails', state);
 
@@ -299,6 +365,10 @@ document.addEventListener('DOMContentLoaded', () => {
             // Mount the drop-in component
             const dropinConfiguration = {};
             const dropin = new Dropin(checkout, dropinConfiguration).mount(paymentContainer);
+            //        //自定义按钮
+       document.getElementById('test').addEventListener('click', function() {
+             dropin.submit()
+         });
 
             // Show the payment modal
             paymentModal.style.display = 'block';

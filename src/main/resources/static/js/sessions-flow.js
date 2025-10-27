@@ -300,6 +300,11 @@ document.addEventListener('DOMContentLoaded', () => {
             const dropinConfiguration = {};
             const dropin = new Dropin(checkout, dropinConfiguration).mount(paymentContainer);
 
+       //  自定义按钮
+       // document.getElementById('test').addEventListener('click', function() {
+       //       dropin.submit()
+       //   });
+
             // Show the payment modal
             paymentModal.style.display = 'block';
 

@@ -88,7 +88,7 @@
 </head>
 <body>
     <div class="result-container">
-        <div class="flow-badge" id="flow-badge" th:text="${paymentResult != null and paymentResult.flowType == 'advanced'} ? 'Advanced Flow' : 'Sessions Flow'">Sessions Flow</div>
+        <div class="flow-badge" id="flow-badge">Sessions Flow</div>
         
         <div class="result-icon">✅</div>
         <h2>Payment Successful!</h2>
@@ -163,11 +163,8 @@
                 flowBadge.textContent = 'Advanced Flow';
             }
             
-            // Check for server-side flow type (for redirect flows)
-            const serverFlowType = /*[[${paymentResult?.flowType}]]*/ null;
-            if (serverFlowType === 'advanced') {
-                flowBadge.textContent = 'Advanced Flow';
-            }
+            // Flow type is determined by the URL path - sessions flow uses /success
+            // Advanced flow uses /advanced/result, so this is always sessions flow
         });
 
         // Helper function to display basic payment info
