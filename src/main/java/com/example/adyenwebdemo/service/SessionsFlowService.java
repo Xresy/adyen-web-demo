@@ -80,7 +80,7 @@ public class SessionsFlowService {
         log.info("Shopper Reference: {}", sessionRequest.getShopperReference());
         log.info("Recurring Enabled: {}", paymentRequest.isEnableRecurring());
         try {
-            log.info("Full Request JSON: {}", objectMapper.writeValueAsString(sessionRequest));
+            log.debug("Full Request JSON: {}", objectMapper.writeValueAsString(sessionRequest));
         } catch (JsonProcessingException e) {
             log.warn("Could not serialize session request to JSON", e);
         }
@@ -93,7 +93,7 @@ public class SessionsFlowService {
         log.info("Session ID: {}", response.getId());
         log.info("Session Data Length: {}", response.getSessionData() != null ? response.getSessionData().length() : 0);
         try {
-            log.info("Full Response JSON: {}", objectMapper.writeValueAsString(response));
+            log.debug("Full Response JSON: {}", objectMapper.writeValueAsString(response));
         } catch (JsonProcessingException e) {
             log.warn("Could not serialize session response to JSON", e);
         }
@@ -124,10 +124,10 @@ public class SessionsFlowService {
         log.info("Session Reference: {}", response.getReference());
         log.info("Payments Count: {}", response.getPayments() != null ? response.getPayments().size() : 0);
         if (response.getAdditionalData() != null) {
-            log.info("Additional Data: {}", response.getAdditionalData());
+            log.debug("Additional Data: {}", response.getAdditionalData());
         }
         try {
-            log.info("Full Response JSON: {}", objectMapper.writeValueAsString(response));
+            log.debug("Full Response JSON: {}", objectMapper.writeValueAsString(response));
         } catch (JsonProcessingException e) {
             log.warn("Could not serialize session result response to JSON", e);
         }
@@ -187,8 +187,8 @@ public class SessionsFlowService {
 
     public AdyenPaymentDetailsResponse submitPaymentDetails(RedirectDetailsRequest detailsRequest) throws IOException, ApiException {
         log.info("=== ADYEN PAYMENT DETAILS API REQUEST ===");
-        log.info("Redirect Result: {}", detailsRequest.getRedirectResult());
-        log.info("Payment Data: {}", detailsRequest.getPaymentData());
+        log.debug("Redirect Result: {}", detailsRequest.getRedirectResult());
+        log.debug("Payment Data: {}", detailsRequest.getPaymentData());
 
         // Create the details object using PaymentCompletionDetails
         PaymentCompletionDetails paymentCompletionDetails = new PaymentCompletionDetails()
@@ -209,7 +209,7 @@ public class SessionsFlowService {
 
         // Log request details
         try {
-            log.info("Full Request JSON: {}", objectMapper.writeValueAsString(adyenDetailsRequest));
+            log.debug("Full Request JSON: {}", objectMapper.writeValueAsString(adyenDetailsRequest));
         } catch (JsonProcessingException e) {
             log.warn("Could not serialize payment details request to JSON", e);
         }
@@ -223,10 +223,10 @@ public class SessionsFlowService {
         log.info("Result Code: {}", response.getResultCode() != null ? response.getResultCode().toString() : "null");
         log.info("Merchant Reference: {}", response.getMerchantReference());
         if (response.getAdditionalData() != null) {
-            log.info("Additional Data: {}", response.getAdditionalData());
+            log.debug("Additional Data: {}", response.getAdditionalData());
         }
         try {
-            log.info("Full Response JSON: {}", objectMapper.writeValueAsString(response));
+            log.debug("Full Response JSON: {}", objectMapper.writeValueAsString(response));
         } catch (JsonProcessingException e) {
             log.warn("Could not serialize payment details response to JSON", e);
         }
@@ -266,8 +266,8 @@ public class SessionsFlowService {
      */
     public AdyenPaymentDetailsResponse submit3DSDetails(ThreeDSDetailsRequest detailsRequest) throws IOException, ApiException {
         log.info("=== ADYEN 3DS DETAILS API REQUEST ===");
-        log.info("3DS Result: {}", detailsRequest.getThreeDSResult());
-        log.info("Payment Data: {}", detailsRequest.getPaymentData());
+        log.debug("3DS Result: {}", detailsRequest.getThreeDSResult());
+        log.debug("Payment Data: {}", detailsRequest.getPaymentData());
 
         // Create the details object using PaymentCompletionDetails for 3DS
         PaymentCompletionDetails paymentCompletionDetails = new PaymentCompletionDetails()
@@ -288,7 +288,7 @@ public class SessionsFlowService {
 
         // Log request details
         try {
-            log.info("Full Request JSON: {}", objectMapper.writeValueAsString(adyenDetailsRequest));
+            log.debug("Full Request JSON: {}", objectMapper.writeValueAsString(adyenDetailsRequest));
         } catch (JsonProcessingException e) {
             log.warn("Could not serialize 3DS details request to JSON", e);
         }
@@ -302,10 +302,10 @@ public class SessionsFlowService {
         log.info("Result Code: {}", response.getResultCode() != null ? response.getResultCode().toString() : "null");
         log.info("Merchant Reference: {}", response.getMerchantReference());
         if (response.getAdditionalData() != null) {
-            log.info("Additional Data: {}", response.getAdditionalData());
+            log.debug("Additional Data: {}", response.getAdditionalData());
         }
         try {
-            log.info("Full Response JSON: {}", objectMapper.writeValueAsString(response));
+            log.debug("Full Response JSON: {}", objectMapper.writeValueAsString(response));
         } catch (JsonProcessingException e) {
             log.warn("Could not serialize 3DS details response to JSON", e);
         }

@@ -72,11 +72,11 @@ public class SessionsFlowController {
 
                 // Submit details to Adyen
                 AdyenPaymentDetailsResponse response = sessionsFlowService.submitPaymentDetails(detailsRequest);
-                log.info("Payment details processed: {}", response);
+                log.debug("Payment details processed: {}", response);
 
                 // Add payment result to model
                 model.addAttribute("paymentResult", response);
-                log.info("Added payment result to model: {}", response);
+                log.debug("Added payment result to model: {}", response);
 
                 // Determine where to redirect based on result code
                 if (response.getResultCode() != null) {
@@ -143,11 +143,11 @@ public class SessionsFlowController {
 
                 // Submit details to Adyen
                 AdyenPaymentDetailsResponse response = sessionsFlowService.submitPaymentDetails(detailsRequest);
-                log.info("Payment details processed: {}", response);
+                log.debug("Payment details processed: {}", response);
 
                 // Add payment result to model
                 model.addAttribute("paymentResult", response);
-                log.info("Added payment result to model: {}", response);
+                log.debug("Added payment result to model: {}", response);
 
                 // Determine where to redirect based on result code
                 if (response.getResultCode() != null) {
@@ -185,7 +185,7 @@ public class SessionsFlowController {
             @Valid @RequestBody SessionsFlowRequest paymentRequest,
             HttpServletRequest request) {
         try {
-            log.info("Creating payment session: {}", paymentRequest);
+            log.debug("Creating payment session: {}", paymentRequest);
 
             // Add a reference if none provided
             if (paymentRequest.getReturnUrl() == null) {
@@ -196,7 +196,7 @@ public class SessionsFlowController {
             return ResponseEntity.ok(response);
         } catch (Exception e) {
             log.error("Error creating payment session", e);
-            return ResponseEntity.badRequest().build();
+            throw new IllegalStateException(e);
         }
     }
 
@@ -208,7 +208,7 @@ public class SessionsFlowController {
     public ResponseEntity<?> webhook(@RequestBody String payload) {
         // In a real application, you should validate the HMAC signature
         // and process the webhook notification
-        log.info("Received webhook notification: {}", payload);
+        log.debug("Received webhook notification: {}", payload);
         return ResponseEntity.ok(Collections.singletonMap("notificationResponse", "[accepted]"));
     }
 
@@ -225,13 +225,13 @@ public class SessionsFlowController {
             throw new IllegalArgumentException("redirectResult is required");
         }
         try {
-            log.info("Submitting payment details: {}", detailsRequest);
+            log.debug("Submitting payment details: {}", detailsRequest);
             AdyenPaymentDetailsResponse response = sessionsFlowService.submitPaymentDetails(detailsRequest);
             log.info("Details processed with result: {}", response.getResultCode());
             return ResponseEntity.ok(response);
         } catch (IOException | ApiException e) {
             log.error("Error submitting payment details", e);
-            return ResponseEntity.badRequest().build();
+            throw new IllegalStateException(e);
         }
     }
 
@@ -253,7 +253,7 @@ public class SessionsFlowController {
             return ResponseEntity.ok(response);
         } catch (IOException | ApiException e) {
             log.error("Error submitting 3DS details", e);
-            return ResponseEntity.badRequest().build();
+            throw new IllegalStateException(e);
         }
     }
 
@@ -278,7 +278,7 @@ public class SessionsFlowController {
             return ResponseEntity.ok(response);
         } catch (IOException | ApiException e) {
             log.error("Error getting session result", e);
-            return ResponseEntity.badRequest().build();
+            throw new IllegalStateException(e);
         }
     }
 }

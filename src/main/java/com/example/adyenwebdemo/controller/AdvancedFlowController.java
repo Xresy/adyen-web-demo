@@ -45,14 +45,14 @@ public class AdvancedFlowController {
     @ResponseBody
     public ResponseEntity<?> getPaymentMethods(@Valid @RequestBody SessionsFlowRequest paymentRequest) {
         try {
-            log.info("Getting payment methods for advanced flow: {}", paymentRequest);
+            log.debug("Getting payment methods for advanced flow: {}", paymentRequest);
             Map<String, Object> response = advancedFlowService.getPaymentMethods(paymentRequest);
             return ResponseEntity.ok(response);
         } catch (IllegalArgumentException e) {
             throw e; // handled as 400 JSON by ApiExceptionHandler
         } catch (Exception e) {
             log.error("Error getting payment methods", e);
-            return ResponseEntity.badRequest().build();
+            throw new IllegalStateException(e);
         }
     }
 
@@ -65,7 +65,7 @@ public class AdvancedFlowController {
             @RequestBody Map<String, Object> paymentData,
             HttpServletRequest request) {
         try {
-            log.info("Making payment with advanced flow: {}", paymentData);
+            log.debug("Making payment with advanced flow: {}", paymentData);
             
             // Add return URL if not provided
             if (!paymentData.containsKey("returnUrl")) {
@@ -79,7 +79,7 @@ public class AdvancedFlowController {
             throw e; // handled as 400 JSON by ApiExceptionHandler
         } catch (Exception e) {
             log.error("Error making payment", e);
-            return ResponseEntity.badRequest().build();
+            throw new IllegalStateException(e);
         }
     }
 
@@ -90,12 +90,12 @@ public class AdvancedFlowController {
     @ResponseBody
     public ResponseEntity<?> submitPaymentDetails(@RequestBody Map<String, Object> detailsData) {
         try {
-            log.info("Submitting payment details for advanced flow: {}", detailsData);
+            log.debug("Submitting payment details for advanced flow: {}", detailsData);
             Map<String, Object> response = advancedFlowService.submitPaymentDetails(detailsData);
             return ResponseEntity.ok(response);
         } catch (IOException | ApiException e) {
             log.error("Error submitting payment details", e);
-            return ResponseEntity.badRequest().build();
+            throw new IllegalStateException(e);
         }
     }
 

@@ -53,7 +53,7 @@ public class AdvancedFlowService {
         log.info("Country Code: {}", paymentMethodsRequest.getCountryCode());
         log.info("Shopper Reference: {}", paymentMethodsRequest.getShopperReference());
         try {
-            log.info("Full Request JSON: {}", objectMapper.writeValueAsString(paymentMethodsRequest));
+            log.debug("Full Request JSON: {}", objectMapper.writeValueAsString(paymentMethodsRequest));
         } catch (JsonProcessingException e) {
             log.warn("Could not serialize payment methods request to JSON", e);
         }
@@ -66,7 +66,7 @@ public class AdvancedFlowService {
         log.info("Payment Methods Count: {}", response.getPaymentMethods() != null ? response.getPaymentMethods().size() : 0);
         log.info("Stored Payment Methods Count: {}", response.getStoredPaymentMethods() != null ? response.getStoredPaymentMethods().size() : 0);
         try {
-            log.info("Full Response JSON: {}", objectMapper.writeValueAsString(response));
+            log.debug("Full Response JSON: {}", objectMapper.writeValueAsString(response));
         } catch (JsonProcessingException e) {
             log.warn("Could not serialize payment methods response to JSON", e);
         }
@@ -198,7 +198,7 @@ public class AdvancedFlowService {
 
         // Log full request
         try {
-            log.info("Full Request JSON: {}", objectMapper.writeValueAsString(adyenPaymentRequest));
+            log.debug("Full Request JSON: {}", objectMapper.writeValueAsString(adyenPaymentRequest));
         } catch (JsonProcessingException e) {
             log.warn("Could not serialize payment request to JSON", e);
         }
@@ -214,13 +214,13 @@ public class AdvancedFlowService {
         log.info("Has Action: {}", response.getAction() != null);
         if (response.getAction() != null) {
             // PaymentResponseAction doesn't have getType(), log the action object instead
-            log.info("Action Details: {}", response.getAction());
+            log.debug("Action Details: {}", response.getAction());
         }
         if (response.getAdditionalData() != null) {
-            log.info("Additional Data: {}", response.getAdditionalData());
+            log.debug("Additional Data: {}", response.getAdditionalData());
         }
         try {
-            log.info("Full Response JSON: {}", objectMapper.writeValueAsString(response));
+            log.debug("Full Response JSON: {}", objectMapper.writeValueAsString(response));
         } catch (JsonProcessingException e) {
             log.warn("Could not serialize payment response to JSON", e);
         }
@@ -264,9 +264,9 @@ public class AdvancedFlowService {
         }
         requireOptionalString(detailsData, "paymentData");
         log.info("=== ADYEN PAYMENT DETAILS API REQUEST (Advanced Flow) ===");
-        log.info("Payment Data: {}", detailsData.get("paymentData"));
-        log.info("Redirect Result: {}", detailsData.get("redirectResult"));
-        log.info("3DS Result: {}", detailsData.get("threeDSResult"));
+        log.debug("Payment Data: {}", detailsData.get("paymentData"));
+        log.debug("Redirect Result: {}", detailsData.get("redirectResult"));
+        log.debug("3DS Result: {}", detailsData.get("threeDSResult"));
 
         // Create payment details request
         PaymentDetailsRequest paymentDetailsRequest = new PaymentDetailsRequest();
@@ -285,7 +285,7 @@ public class AdvancedFlowService {
 
         // Log full request
         try {
-            log.info("Full Request JSON: {}", objectMapper.writeValueAsString(paymentDetailsRequest));
+            log.debug("Full Request JSON: {}", objectMapper.writeValueAsString(paymentDetailsRequest));
         } catch (JsonProcessingException e) {
             log.warn("Could not serialize payment details request to JSON", e);
         }
@@ -299,10 +299,10 @@ public class AdvancedFlowService {
         log.info("Result Code: {}", response.getResultCode() != null ? response.getResultCode().toString() : "null");
         log.info("Merchant Reference: {}", response.getMerchantReference());
         if (response.getAdditionalData() != null) {
-            log.info("Additional Data: {}", response.getAdditionalData());
+            log.debug("Additional Data: {}", response.getAdditionalData());
         }
         try {
-            log.info("Full Response JSON: {}", objectMapper.writeValueAsString(response));
+            log.debug("Full Response JSON: {}", objectMapper.writeValueAsString(response));
         } catch (JsonProcessingException e) {
             log.warn("Could not serialize payment details response to JSON", e);
         }
