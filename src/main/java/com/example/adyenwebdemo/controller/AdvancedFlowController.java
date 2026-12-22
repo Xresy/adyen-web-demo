@@ -122,9 +122,10 @@ public class AdvancedFlowController {
                 // Redirect based on result code
                 String resultCode = (String) result.get("resultCode");
                 if (resultCode != null) {
-                    if (resultCode.equals("Authorised")) {
+                    if (resultCode.equalsIgnoreCase("Authorised")) {
                         return "success";
-                    } else if (resultCode.equals("Pending") || resultCode.equals("Received")) {
+                    } else if (resultCode.equalsIgnoreCase("Pending") || resultCode.equalsIgnoreCase("Received")
+                            || resultCode.equalsIgnoreCase("Authenticated")) {
                         return "pending";
                     } else {
                         model.addAttribute("error", "Payment was not successful: " + resultCode);

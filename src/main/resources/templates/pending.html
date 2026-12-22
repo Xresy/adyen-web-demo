@@ -184,6 +184,39 @@
                 }
             }
             
+            // Poll session result if we landed here because the result was unknown
+            const pendingSessionRaw = sessionStorage.getItem('pendingSession');
+            if (pendingSessionRaw) {
+                const pendingSession = JSON.parse(pendingSessionRaw);
+                const contextPath = /*[[@{/}]]*/ '/';
+                const ctx = contextPath.replace(/\/$/, '');
+                let attempts = 0;
+                const poll = () => {
+                    attempts++;
+                    fetch(ctx + '/api/sessions/result', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify(pendingSession)
+                    }).then(r => { if (!r.ok) throw new Error('poll failed'); return r.json(); })
+                    .then(data => {
+                        const code = (data.resultCode || '').toUpperCase();
+                        if (code === 'AUTHORISED') {
+                            sessionStorage.removeItem('pendingSession');
+                            data.flowType = 'sessions';
+                            sessionStorage.setItem('paymentResult', JSON.stringify(data));
+                            window.location.href = ctx + '/success';
+                        } else if (code === 'PENDING' || code === 'RECEIVED' || code === 'AUTHENTICATED') {
+                            if (attempts < 10) setTimeout(poll, 3000);
+                        } else {
+                            sessionStorage.removeItem('pendingSession');
+                            sessionStorage.setItem('paymentError', 'Payment failed: ' + data.resultCode);
+                            window.location.href = ctx + '/failed';
+                        }
+                    }).catch(() => { if (attempts < 10) setTimeout(poll, 3000); });
+                };
+                setTimeout(poll, 2000);
+            }
+
             // Check for server-side flow type (for redirect flows)
             const serverFlowType = /*[[${paymentResult?.flowType}]]*/ null;
             if (serverFlowType === 'advanced') {

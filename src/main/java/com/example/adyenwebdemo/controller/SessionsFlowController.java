@@ -81,9 +81,11 @@ public class SessionsFlowController {
                 // Determine where to redirect based on result code
                 if (response.getResultCode() != null) {
                     String resultCode = response.getResultCode().toUpperCase();
-                    if (resultCode.equals("AUTHORISED") || resultCode.equals("AUTHENTICATED")) {
+                    if (resultCode.equals("AUTHORISED")) {
                         return "success";
-                    } else if (resultCode.equals("PENDING") || resultCode.equals("RECEIVED")) {
+                    } else if (resultCode.equals("PENDING") || resultCode.equals("RECEIVED")
+                            || resultCode.equals("AUTHENTICATED")) {
+                        // AUTHENTICATED = 3DS passed only, authorisation not final yet
                         return "pending";
                     } else {
                         model.addAttribute("error", "Payment was not successful: " + resultCode);
@@ -150,9 +152,11 @@ public class SessionsFlowController {
                 // Determine where to redirect based on result code
                 if (response.getResultCode() != null) {
                     String resultCode = response.getResultCode().toUpperCase();
-                    if (resultCode.equals("AUTHORISED") || resultCode.equals("AUTHENTICATED")) {
+                    if (resultCode.equals("AUTHORISED")) {
                         return "success";
-                    } else if (resultCode.equals("PENDING") || resultCode.equals("RECEIVED")) {
+                    } else if (resultCode.equals("PENDING") || resultCode.equals("RECEIVED")
+                            || resultCode.equals("AUTHENTICATED")) {
+                        // AUTHENTICATED = 3DS passed only, authorisation not final yet
                         return "pending";
                     } else {
                         model.addAttribute("error", "Payment was not successful: " + resultCode);
@@ -238,14 +242,13 @@ public class SessionsFlowController {
     @PostMapping("/api/payments/3DSDetails")
     @ResponseBody
     public ResponseEntity<AdyenPaymentDetailsResponse> threeDSDetails(
-            @RequestBody ThreeDSDetailsRequest detailsRequest) {
-        if (detailsRequest == null || detailsRequest.getThreeDSResult() == null
-                || detailsRequest.getThreeDSResult().isBlank()) {
-            throw new IllegalArgumentException("threeDSResult is required");
+            @RequestBody Map<String, Object> detailsRequest) {
+        if (detailsRequest == null || detailsRequest.isEmpty()
+                || (detailsRequest.size() == 1 && detailsRequest.containsKey("paymentData"))) {
+            throw new IllegalArgumentException("payment details are required");
         }
         try {
-            log.info("Submitting 3DS details: {}", detailsRequest);
-            AdyenPaymentDetailsResponse response = sessionsFlowService.submit3DSDetails(detailsRequest);
+            AdyenPaymentDetailsResponse response = sessionsFlowService.submitDetails(detailsRequest);
             log.info("3DS details processed with result: {}", response.getResultCode());
             return ResponseEntity.ok(response);
         } catch (IOException | ApiException e) {

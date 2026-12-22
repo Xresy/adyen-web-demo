@@ -201,7 +201,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     console.log('onAdditionalDetails', state);
 
                     // Check if this is a 3DS authentication result
-                    if (state && state.data && state.data.details && state.data.details.threeDSResult) {
+                    if (state && state.data && state.data.details && Object.keys(state.data.details).length > 0) {
                         // Submit 3DS result to our backend
                         fetch(CONTEXT_PATH + '/advanced/api/payments/details', {
                             method: 'POST',
@@ -209,7 +209,7 @@ document.addEventListener('DOMContentLoaded', () => {
                                 'Content-Type': 'application/json',
                             },
                             body: JSON.stringify({
-                                threeDSResult: state.data.details.threeDSResult,
+                                ...state.data.details,
                                 paymentData: state.data.paymentData
                             })
                         })
@@ -241,7 +241,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             if (resultCodeUpper === 'AUTHORISED') {
                                 console.log('Payment authorized, redirecting to success page');
                                 window.location.href = CONTEXT_PATH + '/success';
-                            } else if (resultCodeUpper === 'PENDING' || resultCodeUpper === 'RECEIVED') {
+                            } else if (resultCodeUpper === 'PENDING' || resultCodeUpper === 'RECEIVED' || resultCodeUpper === 'AUTHENTICATED') {
                                 window.location.href = CONTEXT_PATH + '/pending';
                             } else {
                                 sessionStorage.setItem('paymentError', 'Payment failed: ' + data.resultCode);
@@ -254,6 +254,16 @@ document.addEventListener('DOMContentLoaded', () => {
                             window.location.href = CONTEXT_PATH + '/failed';
                         });
                     }
+                },
+                onPaymentCompleted: (result) => {
+                    console.log('Payment completed:', result);
+                    handlePaymentResult(result);
+                },
+                onPaymentFailed: (result) => {
+                    console.error('Payment failed:', result);
+                    paymentModal.style.display = 'none';
+                    sessionStorage.setItem('paymentError', 'Payment failed: ' + (result.resultCode || result.refusalReason || 'Unknown reason'));
+                    window.location.href = CONTEXT_PATH + '/failed';
                 },
                 onError: (error) => {
                     console.error('Payment error:', error);
@@ -300,7 +310,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const resultCodeUpper = result.resultCode ? result.resultCode.toUpperCase() : '';
         if (resultCodeUpper === 'AUTHORISED') {
             window.location.href = CONTEXT_PATH + '/success';
-        } else if (resultCodeUpper === 'PENDING' || resultCodeUpper === 'RECEIVED') {
+        } else if (resultCodeUpper === 'PENDING' || resultCodeUpper === 'RECEIVED' || resultCodeUpper === 'AUTHENTICATED') {
             // Store pending info for pending page
             sessionStorage.setItem('pendingPayment', JSON.stringify(result));
             window.location.href = CONTEXT_PATH + '/pending';

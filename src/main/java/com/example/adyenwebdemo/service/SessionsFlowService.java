@@ -241,6 +241,25 @@ public class SessionsFlowService {
                 .build();
     }
 
+    /** Submit arbitrary payment details (all fields passed through to Adyen). */
+    public AdyenPaymentDetailsResponse submitDetails(Map<String, Object> detailsData) throws IOException, ApiException {
+        Map<String, Object> detailsMap = new java.util.HashMap<>(detailsData);
+        Object paymentData = detailsMap.remove("paymentData");
+        PaymentCompletionDetails details = objectMapper.convertValue(detailsMap, PaymentCompletionDetails.class);
+        PaymentDetailsRequest request = new PaymentDetailsRequest().details(details);
+        if (paymentData instanceof String && !((String) paymentData).isEmpty()) {
+            request.paymentData((String) paymentData);
+        }
+        PaymentDetailsResponse response = paymentsApi.paymentsDetails(request);
+        return AdyenPaymentDetailsResponse.builder()
+                .resultCode(response.getResultCode() != null ? response.getResultCode().toString() : null)
+                .pspReference(response.getPspReference())
+                .merchantReference(response.getMerchantReference())
+                .additionalData(response.getAdditionalData())
+                .flowType("sessions")
+                .build();
+    }
+
     /**
      * Process 3DS authentication results
      * This is separate from redirect results and specifically handles 3DS authentication

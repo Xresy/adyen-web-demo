@@ -151,7 +151,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     console.log('onAdditionalDetails', state);
 
                     // Check if this is a 3DS authentication result
-                    if (state && state.data && state.data.details && state.data.details.threeDSResult) {
+                    if (state && state.data && state.data.details && Object.keys(state.data.details).length > 0) {
                         // Submit 3DS result to our backend
                         fetch(CONTEXT_PATH + '/api/payments/3DSDetails', {
                             method: 'POST',
@@ -159,7 +159,7 @@ document.addEventListener('DOMContentLoaded', () => {
                                 'Content-Type': 'application/json',
                             },
                             body: JSON.stringify({
-                                threeDSResult: state.data.details.threeDSResult,
+                                ...state.data.details,
                                 paymentData: state.data.paymentData
                             })
                         })
@@ -192,7 +192,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             if (resultCodeUpper === 'AUTHORISED') {
                                 console.log('Payment authorized, redirecting to success page');
                                 window.location.href = CONTEXT_PATH + '/success';
-                            } else if (resultCodeUpper === 'PENDING' || resultCodeUpper === 'RECEIVED') {
+                            } else if (resultCodeUpper === 'PENDING' || resultCodeUpper === 'RECEIVED' || resultCodeUpper === 'AUTHENTICATED') {
                                 window.location.href = CONTEXT_PATH + '/pending';
                             } else {
                                 sessionStorage.setItem('paymentError', 'Payment failed: ' + data.resultCode);
@@ -237,7 +237,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         const resultCodeUpper = data.resultCode ? data.resultCode.toUpperCase() : '';
                         if (resultCodeUpper === 'AUTHORISED') {
                             window.location.href = CONTEXT_PATH + '/success';
-                        } else if (resultCodeUpper === 'PENDING' || resultCodeUpper === 'RECEIVED') {
+                        } else if (resultCodeUpper === 'PENDING' || resultCodeUpper === 'RECEIVED' || resultCodeUpper === 'AUTHENTICATED') {
                             data.flowType = 'sessions';
                             sessionStorage.setItem('pendingPayment', JSON.stringify(data));
                             window.location.href = CONTEXT_PATH + '/pending';
@@ -247,11 +247,13 @@ document.addEventListener('DOMContentLoaded', () => {
                         }
                     })
                     .catch(error => {
+                        // Result unknown: never assume success. Go to pending and poll there.
                         console.error('Error getting session result:', error);
-                        // Fallback to using limited frontend data
-                        result.flowType = 'sessions';
-                        sessionStorage.setItem('paymentResult', JSON.stringify(result));
-                        window.location.href = CONTEXT_PATH + '/success';
+                        sessionStorage.setItem('pendingSession', JSON.stringify({
+                            sessionId: sessionData.sessionId,
+                            sessionResult: result.sessionResult
+                        }));
+                        window.location.href = CONTEXT_PATH + '/pending';
                     });
                 },
                 onPaymentFailed: (result, component) => {
@@ -396,10 +398,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 // Redirect based on result code
                 const resultCodeUpper = data.resultCode ? data.resultCode.toUpperCase() : '';
-                if (resultCodeUpper === 'AUTHORISED' || resultCodeUpper === 'AUTHENTICATED') {
+                if (resultCodeUpper === 'AUTHORISED') {
                     console.log('Payment authorized, redirecting to success page');
                     window.location.href = CONTEXT_PATH + '/success';
-                } else if (resultCodeUpper === 'PENDING' || resultCodeUpper === 'RECEIVED') {
+                } else if (resultCodeUpper === 'PENDING' || resultCodeUpper === 'RECEIVED' || resultCodeUpper === 'AUTHENTICATED') {
                     window.location.href = CONTEXT_PATH + '/pending';
                 } else {
                     sessionStorage.setItem('paymentError', 'Payment failed: ' + data.resultCode);

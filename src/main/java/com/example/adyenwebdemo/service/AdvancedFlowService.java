@@ -258,13 +258,11 @@ public class AdvancedFlowService {
      * Submit payment details for advanced flow (3DS, redirects, etc.)
      */
     public Map<String, Object> submitPaymentDetails(Map<String, Object> detailsData) throws IOException, ApiException {
-        if (detailsData == null || (!detailsData.containsKey("redirectResult")
-                && !detailsData.containsKey("threeDSResult"))) {
-            throw new IllegalArgumentException("redirectResult or threeDSResult is required");
+        if (detailsData == null || detailsData.isEmpty()
+                || (detailsData.size() == 1 && detailsData.containsKey("paymentData"))) {
+            throw new IllegalArgumentException("payment details are required");
         }
         requireOptionalString(detailsData, "paymentData");
-        requireOptionalString(detailsData, "redirectResult");
-        requireOptionalString(detailsData, "threeDSResult");
         log.info("=== ADYEN PAYMENT DETAILS API REQUEST (Advanced Flow) ===");
         log.info("Payment Data: {}", detailsData.get("paymentData"));
         log.info("Redirect Result: {}", detailsData.get("redirectResult"));
@@ -278,24 +276,10 @@ public class AdvancedFlowService {
             paymentDetailsRequest.paymentData((String) detailsData.get("paymentData"));
         }
 
-        // Create details object
-        PaymentCompletionDetails details = new PaymentCompletionDetails();
-        
-        // Handle different types of details
-        if (detailsData.containsKey("redirectResult")) {
-            details.redirectResult((String) detailsData.get("redirectResult"));
-        }
-        
-        if (detailsData.containsKey("threeDSResult")) {
-            details.threeDSResult((String) detailsData.get("threeDSResult"));
-        }
-        
-        // Add any additional details
-//        detailsData.forEach((key, value) -> {
-//            if (!key.equals("paymentData") && !key.equals("redirectResult") && !key.equals("threeDSResult")) {
-//                details.put(key, value);
-//            }
-//        });
+        // Pass through ALL details fields (redirectResult, threeDSResult, MD, PaRes, payload, ...)
+        Map<String, Object> detailsMap = new HashMap<>(detailsData);
+        detailsMap.remove("paymentData");
+        PaymentCompletionDetails details = objectMapper.convertValue(detailsMap, PaymentCompletionDetails.class);
         
         paymentDetailsRequest.details(details);
 
