@@ -27,6 +27,27 @@ public class AdyenConfig {
     @Value("${adyen.hmac.key}")
     private String hmacKey;
 
+    @Value("${app.base.url:http://localhost:8080}")
+    private String appBaseUrl;
+
+    /** Base URL without trailing slash, e.g. http://localhost:8080 or https://desongzhu.com/demo */
+    public String getBaseUrl() {
+        return appBaseUrl != null && appBaseUrl.endsWith("/")
+                ? appBaseUrl.substring(0, appBaseUrl.length() - 1) : appBaseUrl;
+    }
+
+    /** Origin (scheme://host[:port]) derived from base URL, for Adyen 3DS origin field. */
+    public String getOrigin() {
+        try {
+            java.net.URI uri = java.net.URI.create(getBaseUrl());
+            String origin = uri.getScheme() + "://" + uri.getHost();
+            if (uri.getPort() != -1) origin += ":" + uri.getPort();
+            return origin;
+        } catch (Exception e) {
+            return getBaseUrl();
+        }
+    }
+
     @Bean
     public Client adyenClient() {
         // In v39.0.0, the Client constructor and configuration is slightly different

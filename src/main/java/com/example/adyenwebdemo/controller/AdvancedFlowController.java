@@ -2,8 +2,10 @@ package com.example.adyenwebdemo.controller;
 
 import com.adyen.service.exception.ApiException;
 import com.example.adyenwebdemo.model.SessionsFlowRequest;
+import com.example.adyenwebdemo.config.AdyenConfig;
 import com.example.adyenwebdemo.service.AdvancedFlowService;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -22,6 +24,7 @@ import java.util.Map;
 public class AdvancedFlowController {
 
     private final AdvancedFlowService advancedFlowService;
+    private final AdyenConfig adyenConfig;
 
     @Value("${adyen.client.key}")
     private String clientKey;
@@ -40,11 +43,13 @@ public class AdvancedFlowController {
      */
     @PostMapping("/api/paymentMethods")
     @ResponseBody
-    public ResponseEntity<?> getPaymentMethods(@RequestBody SessionsFlowRequest paymentRequest) {
+    public ResponseEntity<?> getPaymentMethods(@Valid @RequestBody SessionsFlowRequest paymentRequest) {
         try {
             log.info("Getting payment methods for advanced flow: {}", paymentRequest);
             Map<String, Object> response = advancedFlowService.getPaymentMethods(paymentRequest);
             return ResponseEntity.ok(response);
+        } catch (IllegalArgumentException e) {
+            throw e; // handled as 400 JSON by ApiExceptionHandler
         } catch (Exception e) {
             log.error("Error getting payment methods", e);
             return ResponseEntity.badRequest().build();
@@ -64,13 +69,14 @@ public class AdvancedFlowController {
             
             // Add return URL if not provided
             if (!paymentData.containsKey("returnUrl")) {
-                String returnUrl = request.getScheme() + "://" + 
-                        request.getServerName() + ":" + request.getServerPort() + "/result";
+                String returnUrl = adyenConfig.getBaseUrl() + "/advanced/result";
                 paymentData.put("returnUrl", returnUrl);
             }
 
             Map<String, Object> response = advancedFlowService.makePayment(paymentData);
             return ResponseEntity.ok(response);
+        } catch (IllegalArgumentException e) {
+            throw e; // handled as 400 JSON by ApiExceptionHandler
         } catch (Exception e) {
             log.error("Error making payment", e);
             return ResponseEntity.badRequest().build();

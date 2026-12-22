@@ -2,6 +2,9 @@
  * Adyen Web Payment Integration
  */
 document.addEventListener('DOMContentLoaded', () => {
+    // Context path ('' locally, '/demo' when deployed under /demo)
+    const _ctxMeta = document.querySelector('meta[name="context-path"]');
+    const CONTEXT_PATH = _ctxMeta ? _ctxMeta.getAttribute('content').replace(/\/$/, '') : '';
     // DOM Elements
 
     // DOM Elements
@@ -50,7 +53,13 @@ document.addEventListener('DOMContentLoaded', () => {
             loadingElement.style.display = 'block';
 
             // Get form values
-            const amount = parseInt(document.getElementById('amount').value);
+            const amountMajor = parseFloat(document.getElementById('amount').value);
+            if (!Number.isFinite(amountMajor) || amountMajor <= 0) {
+                throw new Error('Amount must be greater than 0');
+            }
+            // Convert major units to minor units once; all amounts below are minor units.
+            // (Selectable currencies EUR/USD/GBP are all 2-decimal.)
+            const amount = Math.round(amountMajor * 100);
             const currency = document.getElementById('currency').value;
             const countryCode = document.getElementById('countryCode').value;
             const enableRecurring = document.getElementById('enableRecurring').checked;
@@ -74,13 +83,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 amount: amount,
                 currency: currency,
                 countryCode: countryCode,
-                returnUrl: window.location.origin + '/success',
+                returnUrl: window.location.origin + CONTEXT_PATH + '/success',
                 enableRecurring: enableRecurring,
                 shopperReference: shopperReference
             };
 
             // Call backend API to create session
-            const response = await fetch('/api/sessions', {
+            const response = await fetch(CONTEXT_PATH + '/api/sessions', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -134,7 +143,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         countryCode: countryCode,
                         amount: {
                             currency: currency,
-                            value: amount * 100
+                            value: amount
                         }
                     }
                 },
@@ -144,7 +153,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     // Check if this is a 3DS authentication result
                     if (state && state.data && state.data.details && state.data.details.threeDSResult) {
                         // Submit 3DS result to our backend
-                        fetch('/api/payments/3DSDetails', {
+                        fetch(CONTEXT_PATH + '/api/payments/3DSDetails', {
                             method: 'POST',
                             headers: {
                                 'Content-Type': 'application/json',
@@ -182,18 +191,18 @@ document.addEventListener('DOMContentLoaded', () => {
                             const resultCodeUpper = data.resultCode ? data.resultCode.toUpperCase() : '';
                             if (resultCodeUpper === 'AUTHORISED') {
                                 console.log('Payment authorized, redirecting to success page');
-                                window.location.href = '/success';
+                                window.location.href = CONTEXT_PATH + '/success';
                             } else if (resultCodeUpper === 'PENDING' || resultCodeUpper === 'RECEIVED') {
-                                window.location.href = '/pending';
+                                window.location.href = CONTEXT_PATH + '/pending';
                             } else {
                                 sessionStorage.setItem('paymentError', 'Payment failed: ' + data.resultCode);
-                                window.location.href = '/failed';
+                                window.location.href = CONTEXT_PATH + '/failed';
                             }
                         })
                         .catch(error => {
                             console.error('Error handling 3DS details:', error);
                             sessionStorage.setItem('paymentError', error.message || 'Error processing 3DS authentication');
-                            window.location.href = '/failed';
+                            window.location.href = CONTEXT_PATH + '/failed';
                         });
                     }
                 },
@@ -202,7 +211,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     paymentModal.style.display = 'none';
 
                     // Get full payment details from backend using session result
-                    fetch('/api/sessions/result', {
+                    fetch(CONTEXT_PATH + '/api/sessions/result', {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json',
@@ -227,14 +236,14 @@ document.addEventListener('DOMContentLoaded', () => {
                         // Redirect based on result code
                         const resultCodeUpper = data.resultCode ? data.resultCode.toUpperCase() : '';
                         if (resultCodeUpper === 'AUTHORISED') {
-                            window.location.href = '/success';
+                            window.location.href = CONTEXT_PATH + '/success';
                         } else if (resultCodeUpper === 'PENDING' || resultCodeUpper === 'RECEIVED') {
                             data.flowType = 'sessions';
                             sessionStorage.setItem('pendingPayment', JSON.stringify(data));
-                            window.location.href = '/pending';
+                            window.location.href = CONTEXT_PATH + '/pending';
                         } else {
                             sessionStorage.setItem('paymentError', 'Payment failed: ' + data.resultCode);
-                            window.location.href = '/failed';
+                            window.location.href = CONTEXT_PATH + '/failed';
                         }
                     })
                     .catch(error => {
@@ -242,7 +251,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         // Fallback to using limited frontend data
                         result.flowType = 'sessions';
                         sessionStorage.setItem('paymentResult', JSON.stringify(result));
-                        window.location.href = '/success';
+                        window.location.href = CONTEXT_PATH + '/success';
                     });
                 },
                 onPaymentFailed: (result, component) => {
@@ -251,7 +260,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                     // Get full payment details from backend using session result if available
                     if (result.sessionResult && sessionData.sessionId) {
-                        fetch('/api/sessions/result', {
+                        fetch(CONTEXT_PATH + '/api/sessions/result', {
                             method: 'POST',
                             headers: {
                                 'Content-Type': 'application/json',
@@ -271,20 +280,20 @@ document.addEventListener('DOMContentLoaded', () => {
                             console.log('Full session result retrieved for failed payment:', data);
                             data.flowType = 'sessions';
                             sessionStorage.setItem('paymentResult', JSON.stringify(data));
-                            window.location.href = '/failed';
+                            window.location.href = CONTEXT_PATH + '/failed';
                         })
                         .catch(error => {
                             console.error('Error getting session result for failed payment:', error);
                             // Fallback to using limited frontend data
                             sessionStorage.setItem('paymentError', 'Payment failed: ' + 
                                 (result.resultCode || result.refusalReason || 'Unknown reason'));
-                            window.location.href = '/failed';
+                            window.location.href = CONTEXT_PATH + '/failed';
                         });
                     } else {
                         // No session result available, use frontend data
                         sessionStorage.setItem('paymentError', 'Payment failed: ' + 
                             (result.resultCode || result.refusalReason || 'Unknown reason'));
-                        window.location.href = '/failed';
+                        window.location.href = CONTEXT_PATH + '/failed';
                     }
                 },
                 onError: (error) => {
@@ -292,7 +301,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     // Store error message for failed page
                     sessionStorage.setItem('paymentError', error.message || 'Something went wrong with the payment');
                     paymentModal.style.display = 'none';
-                    window.location.href = '/failed';
+                    window.location.href = CONTEXT_PATH + '/failed';
                 }
             });
 
@@ -335,7 +344,7 @@ document.addEventListener('DOMContentLoaded', () => {
             console.log('Processing redirect result');
 
             // Call backend API to process the redirect result
-            fetch('/api/payments/details', {
+            fetch(CONTEXT_PATH + '/api/payments/details', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -389,12 +398,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 const resultCodeUpper = data.resultCode ? data.resultCode.toUpperCase() : '';
                 if (resultCodeUpper === 'AUTHORISED' || resultCodeUpper === 'AUTHENTICATED') {
                     console.log('Payment authorized, redirecting to success page');
-                    window.location.href = '/success';
+                    window.location.href = CONTEXT_PATH + '/success';
                 } else if (resultCodeUpper === 'PENDING' || resultCodeUpper === 'RECEIVED') {
-                    window.location.href = '/pending';
+                    window.location.href = CONTEXT_PATH + '/pending';
                 } else {
                     sessionStorage.setItem('paymentError', 'Payment failed: ' + data.resultCode);
-                    window.location.href = '/failed';
+                    window.location.href = CONTEXT_PATH + '/failed';
                 }
             })
             .catch(error => {

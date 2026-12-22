@@ -32,7 +32,7 @@ public class AdvancedFlowService {
         // Create amount object
         Amount amount = new Amount()
                 .currency(paymentRequest.getCurrency())
-                .value(paymentRequest.getAmount() * 100L); // Convert to minor units
+                .value(paymentRequest.getAmount()); // amount is already in minor units (converted once in the frontend)
 
         // Create payment methods request
         PaymentMethodsRequest paymentMethodsRequest = new PaymentMethodsRequest()
@@ -85,11 +85,24 @@ public class AdvancedFlowService {
     public Map<String, Object> makePayment(Map<String, Object> paymentData) throws IOException, ApiException {
         log.info("=== ADYEN PAYMENTS API REQUEST ===");
         
-        // Extract payment details from the request
-        Map<String, Object> amountData = (Map<String, Object>) paymentData.get("amount");
+        // Validate and extract payment details from the request
+        if (paymentData == null) {
+            throw new IllegalArgumentException("payment data is required");
+        }
+        Map<String, Object> amountData = requireMap(paymentData, "amount");
         Amount amount = new Amount()
-                .currency((String) amountData.get("currency"))
-                .value(((Number) amountData.get("value")).longValue());
+                .currency(requireString(amountData, "currency"))
+                .value(requirePositiveLong(amountData, "value"));
+        requireOptionalString(paymentData, "returnUrl");
+        requireOptionalString(paymentData, "shopperReference");
+        requireOptionalString(paymentData, "countryCode");
+        if (paymentData.containsKey("enableRecurring")
+                && !(paymentData.get("enableRecurring") instanceof Boolean)) {
+            throw new IllegalArgumentException("enableRecurring must be a boolean");
+        }
+        if (paymentData.containsKey("paymentMethod")) {
+            requireMap(paymentData, "paymentMethod");
+        }
         
         log.info("Amount: {} {}", amount.getValue(), amount.getCurrency());
         log.info("Return URL: {}", paymentData.get("returnUrl"));
@@ -159,16 +172,16 @@ public class AdvancedFlowService {
 
         // Add browser info for 3DS
         if (paymentData.containsKey("browserInfo")) {
-            Map<String, Object> browserInfoData = (Map<String, Object>) paymentData.get("browserInfo");
+            Map<String, Object> browserInfoData = requireMap(paymentData, "browserInfo");
             BrowserInfo browserInfo = new BrowserInfo()
-                    .userAgent((String) browserInfoData.get("userAgent"))
-                    .acceptHeader((String) browserInfoData.get("acceptHeader"))
-                    .language((String) browserInfoData.get("language"))
-                    .colorDepth(((Number) browserInfoData.get("colorDepth")).intValue())
-                    .screenHeight(((Number) browserInfoData.get("screenHeight")).intValue())
-                    .screenWidth(((Number) browserInfoData.get("screenWidth")).intValue())
-                    .timeZoneOffset(((Number) browserInfoData.get("timeZoneOffset")).intValue())
-                    .javaEnabled((Boolean) browserInfoData.get("javaEnabled"));
+                    .userAgent(requireString(browserInfoData, "userAgent"))
+                    .acceptHeader(requireString(browserInfoData, "acceptHeader"))
+                    .language(requireString(browserInfoData, "language"))
+                    .colorDepth(requireInt(browserInfoData, "colorDepth"))
+                    .screenHeight(requireInt(browserInfoData, "screenHeight"))
+                    .screenWidth(requireInt(browserInfoData, "screenWidth"))
+                    .timeZoneOffset(requireInt(browserInfoData, "timeZoneOffset"))
+                    .javaEnabled(requireBoolean(browserInfoData, "javaEnabled"));
             
             adyenPaymentRequest.browserInfo(browserInfo);
 
@@ -181,7 +194,7 @@ public class AdvancedFlowService {
         authData.threeDSRequestData(threeDSRequestData);
         adyenPaymentRequest.authenticationData(authData);
         adyenPaymentRequest.setChannel(PaymentRequest.ChannelEnum.WEB);
-        adyenPaymentRequest.setOrigin("http://localhost:8080");
+        adyenPaymentRequest.setOrigin(adyenConfig.getOrigin());
 
         // Log full request
         try {
@@ -245,6 +258,13 @@ public class AdvancedFlowService {
      * Submit payment details for advanced flow (3DS, redirects, etc.)
      */
     public Map<String, Object> submitPaymentDetails(Map<String, Object> detailsData) throws IOException, ApiException {
+        if (detailsData == null || (!detailsData.containsKey("redirectResult")
+                && !detailsData.containsKey("threeDSResult"))) {
+            throw new IllegalArgumentException("redirectResult or threeDSResult is required");
+        }
+        requireOptionalString(detailsData, "paymentData");
+        requireOptionalString(detailsData, "redirectResult");
+        requireOptionalString(detailsData, "threeDSResult");
         log.info("=== ADYEN PAYMENT DETAILS API REQUEST (Advanced Flow) ===");
         log.info("Payment Data: {}", detailsData.get("paymentData"));
         log.info("Redirect Result: {}", detailsData.get("redirectResult"));
@@ -314,6 +334,55 @@ public class AdvancedFlowService {
         }
 
         return result;
+    }
+
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> requireMap(Map<String, Object> data, String field) {
+        Object value = data.get(field);
+        if (!(value instanceof Map)) {
+            throw new IllegalArgumentException(field + " is required and must be an object");
+        }
+        return (Map<String, Object>) value;
+    }
+
+    private String requireString(Map<String, Object> data, String field) {
+        Object value = data.get(field);
+        if (!(value instanceof String) || ((String) value).isBlank()) {
+            throw new IllegalArgumentException(field + " is required");
+        }
+        return (String) value;
+    }
+
+    private void requireOptionalString(Map<String, Object> data, String field) {
+        Object value = data.get(field);
+        if (value != null && !(value instanceof String)) {
+            throw new IllegalArgumentException(field + " must be a string");
+        }
+    }
+
+    private long requirePositiveLong(Map<String, Object> data, String field) {
+        Object value = data.get(field);
+        if (!(value instanceof Number) || ((Number) value).longValue() <= 0) {
+            throw new IllegalArgumentException(field + " is required and must be greater than 0");
+        }
+        return ((Number) value).longValue();
+    }
+
+    private int requireInt(Map<String, Object> data, String field) {
+        Object value = data.get(field);
+        if (!(value instanceof Number)) {
+            throw new IllegalArgumentException(field + " is required and must be a number");
+        }
+        return ((Number) value).intValue();
+    }
+
+    private boolean requireBoolean(Map<String, Object> data, String field) {
+        Object value = data.get(field);
+        if (!(value instanceof Boolean)) {
+            throw new IllegalArgumentException(field + " is required and must be a boolean");
+        }
+        return (Boolean) value;
     }
 
     /**

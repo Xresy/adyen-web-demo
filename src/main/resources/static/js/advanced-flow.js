@@ -2,6 +2,9 @@
  * Adyen Advanced Flow Integration - Based on Sessions Flow Pattern
  */
 document.addEventListener('DOMContentLoaded', () => {
+    // Context path ('' locally, '/demo' when deployed under /demo)
+    const _ctxMeta = document.querySelector('meta[name="context-path"]');
+    const CONTEXT_PATH = _ctxMeta ? _ctxMeta.getAttribute('content').replace(/\/$/, '') : '';
     // DOM Elements
     const payButton = document.getElementById('pay-button');
     const enableRecurringCheckbox = document.getElementById('enableRecurring');
@@ -36,7 +39,13 @@ document.addEventListener('DOMContentLoaded', () => {
             loadingElement.style.display = 'block';
 
             // Get form values
-            const amount = parseInt(document.getElementById('amount').value);
+            const amountMajor = parseFloat(document.getElementById('amount').value);
+            if (!Number.isFinite(amountMajor) || amountMajor <= 0) {
+                throw new Error('Amount must be greater than 0');
+            }
+            // Convert major units to minor units once; all amounts below are minor units.
+            // (Selectable currencies EUR/USD/GBP are all 2-decimal.)
+            const amount = Math.round(amountMajor * 100);
             const currency = document.getElementById('currency').value;
             const countryCode = document.getElementById('countryCode').value;
             const enableRecurring = document.getElementById('enableRecurring').checked;
@@ -65,7 +74,7 @@ document.addEventListener('DOMContentLoaded', () => {
             };
 
             // Call backend API to get payment methods
-            const response = await fetch('/advanced/api/paymentMethods', {
+            const response = await fetch(CONTEXT_PATH + '/advanced/api/paymentMethods', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -100,7 +109,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 locale: 'en_US',
                 amount: {
                     currency: currency,
-                    value: amount * 100
+                    value: amount
                 },
                 countryCode: countryCode, // Required for advanced flow
                 // Use paymentMethodsResponse instead of session for advanced flow
@@ -121,7 +130,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         countryCode: countryCode,
                         amount: {
                             currency: currency,
-                            value: amount * 100
+                            value: amount
                         }
                     }
                 },
@@ -133,17 +142,17 @@ document.addEventListener('DOMContentLoaded', () => {
                         const paymentRequest = {
                             amount: {
                                 currency: currency,
-                                value: amount * 100 // Convert to minor units
+                                value: amount
                             },
                             paymentMethod: state.data.paymentMethod,
                             shopperReference: shopperReference,
                             countryCode: countryCode,
                             enableRecurring: enableRecurring,
                             browserInfo: state.data.browserInfo,
-                            returnUrl: `${window.location.origin}/advanced/result`
+                            returnUrl: `${window.location.origin}${CONTEXT_PATH}/advanced/result`
                         };
 
-                        const result = await fetch('/advanced/api/payments', {
+                        const result = await fetch(CONTEXT_PATH + '/advanced/api/payments', {
                             method: 'POST',
                             headers: {
                                 'Content-Type': 'application/json',
@@ -194,7 +203,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     // Check if this is a 3DS authentication result
                     if (state && state.data && state.data.details && state.data.details.threeDSResult) {
                         // Submit 3DS result to our backend
-                        fetch('/advanced/api/payments/details', {
+                        fetch(CONTEXT_PATH + '/advanced/api/payments/details', {
                             method: 'POST',
                             headers: {
                                 'Content-Type': 'application/json',
@@ -231,18 +240,18 @@ document.addEventListener('DOMContentLoaded', () => {
                             const resultCodeUpper = data.resultCode ? data.resultCode.toUpperCase() : '';
                             if (resultCodeUpper === 'AUTHORISED') {
                                 console.log('Payment authorized, redirecting to success page');
-                                window.location.href = '/success';
+                                window.location.href = CONTEXT_PATH + '/success';
                             } else if (resultCodeUpper === 'PENDING' || resultCodeUpper === 'RECEIVED') {
-                                window.location.href = '/pending';
+                                window.location.href = CONTEXT_PATH + '/pending';
                             } else {
                                 sessionStorage.setItem('paymentError', 'Payment failed: ' + data.resultCode);
-                                window.location.href = '/failed';
+                                window.location.href = CONTEXT_PATH + '/failed';
                             }
                         })
                         .catch(error => {
                             console.error('Error handling 3DS details:', error);
                             sessionStorage.setItem('paymentError', error.message || 'Error processing 3DS authentication');
-                            window.location.href = '/failed';
+                            window.location.href = CONTEXT_PATH + '/failed';
                         });
                     }
                 },
@@ -251,7 +260,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     // Store error message for failed page
                     sessionStorage.setItem('paymentError', error.message || 'Something went wrong with the payment');
                     paymentModal.style.display = 'none';
-                    window.location.href = '/failed';
+                    window.location.href = CONTEXT_PATH + '/failed';
                 }
             });
 
@@ -290,15 +299,15 @@ document.addEventListener('DOMContentLoaded', () => {
         // Redirect based on result code - case insensitive comparison
         const resultCodeUpper = result.resultCode ? result.resultCode.toUpperCase() : '';
         if (resultCodeUpper === 'AUTHORISED') {
-            window.location.href = '/success';
+            window.location.href = CONTEXT_PATH + '/success';
         } else if (resultCodeUpper === 'PENDING' || resultCodeUpper === 'RECEIVED') {
             // Store pending info for pending page
             sessionStorage.setItem('pendingPayment', JSON.stringify(result));
-            window.location.href = '/pending';
+            window.location.href = CONTEXT_PATH + '/pending';
         } else {
             // Store error message for failed page
             sessionStorage.setItem('paymentError', 'Payment failed: ' + result.resultCode);
-            window.location.href = '/failed';
+            window.location.href = CONTEXT_PATH + '/failed';
         }
     }
 

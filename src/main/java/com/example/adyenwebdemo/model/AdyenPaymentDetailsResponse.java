@@ -16,4 +16,5 @@ public class AdyenPaymentDetailsResponse {
     private String pspReference;
     private String merchantReference;
     private Map<String, String> additionalData;
+    private String flowType;
 }

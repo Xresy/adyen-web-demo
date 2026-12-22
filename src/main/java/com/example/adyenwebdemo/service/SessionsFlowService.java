@@ -45,7 +45,7 @@ public class SessionsFlowService {
         // Create amount object
         Amount amount = new Amount()
                 .currency(paymentRequest.getCurrency())
-                .value(paymentRequest.getAmount() * 100L); // Convert to minor units
+                .value(paymentRequest.getAmount()); // amount is already in minor units (converted once in the frontend)
 
         // Create checkout session request
         CreateCheckoutSessionRequest sessionRequest = new CreateCheckoutSessionRequest()
@@ -181,6 +181,7 @@ public class SessionsFlowService {
                 .pspReference(pspReference)
                 .merchantReference(merchantReference)
                 .additionalData(additionalData)
+                .flowType("sessions")
                 .build();
     }
 
@@ -236,6 +237,7 @@ public class SessionsFlowService {
                 .pspReference(response.getPspReference())
                 .merchantReference(response.getMerchantReference())
                 .additionalData(response.getAdditionalData())
+                .flowType("sessions")
                 .build();
     }
 
@@ -295,6 +297,7 @@ public class SessionsFlowService {
                 .pspReference(response.getPspReference())
                 .merchantReference(response.getMerchantReference())
                 .additionalData(response.getAdditionalData())
+                .flowType("sessions")
                 .build();
     }
 }

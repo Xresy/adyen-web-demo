@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Payment Successful (Advanced Flow) - Adyen Web Demo</title>
+    <link rel="stylesheet" th:href="@{/css/styles.css}">
+    <style>
+        .result-container {
+            max-width: 600px;
+            margin: 50px auto;
+            padding: 30px;
+            text-align: center;
+        }
+        
+        .flow-badge {
+            background: linear-gradient(135deg, #0abf53, #00a86b);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+            display: inline-block;
+            margin-bottom: 20px;
+        }
+        
+        .result-icon {
+            font-size: 64px;
+            margin-bottom: 20px;
+            color: #0abf53;
+        }
+        
+        .result-details {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            text-align: left;
+        }
+        
+        .result-details h3 {
+            margin-top: 0;
+            color: #333;
+        }
+        
+        .detail-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        
+        .detail-row:last-child {
+            border-bottom: none;
+        }
+        
+        .detail-label {
+            font-weight: 500;
+            color: #666;
+        }
+        
+        .detail-value {
+            color: #333;
+            font-family: monospace;
+        }
+        
+        .actions {
+            margin-top: 30px;
+        }
+        
+        .btn {
+            display: inline-block;
+            padding: 12px 24px;
+            margin: 0 10px;
+            border-radius: 6px;
+            text-decoration: none;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            background: linear-gradient(135deg, #0abf53, #00a86b);
+            color: white;
+        }
+        
+        .btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+    </style>
+</head>
+<body>
+    <div class="result-container">
+        <div class="flow-badge" id="flow-badge">Sessions Flow</div>
+        
+        <div class="result-icon">✅</div>
+        <h2>Payment Successful!</h2>
+        <p>Your payment has been processed successfully.</p>
+
+        <!-- Payment Result Details -->
+        <div class="result-details">
+            <h3>Payment Details</h3>
+            <div id="payment-details-container">
+                <!-- Server-side data rows -->
+                <div class="detail-row" th:if="${paymentResult != null and paymentResult.resultCode != null}">
+                    <span class="detail-label">Result Code:</span>
+                    <span class="detail-value" th:text="${paymentResult.resultCode}">AUTHORISED</span>
+                </div>
+                <div class="detail-row" th:if="${paymentResult != null and paymentResult.pspReference != null}">
+                    <span class="detail-label">PSP Reference:</span>
+                    <span class="detail-value" th:text="${paymentResult.pspReference}">8123456789012345</span>
+                </div>
+                <div class="detail-row" th:if="${paymentResult != null and paymentResult.merchantReference != null}">
+                    <span class="detail-label">Merchant Reference:</span>
+                    <span class="detail-value" th:text="${paymentResult.merchantReference}">Order-123456</span>
+                </div>
+                <!-- Client-side data will be added here by JavaScript -->
+            </div>
+
+        </div>
+
+        <div class="actions">
+            <a th:href="@{/}" class="btn">Return to Homepage</a>
+        </div>
+    </div>
+
+    <script th:inline="javascript">
+        document.addEventListener('DOMContentLoaded', function() {
+            // Get payment data - first try server-side, then sessionStorage
+            const serverData = /*[[${paymentResult}]]*/ null;
+            const container = document.getElementById('payment-details-container');
+            const flowBadge = document.getElementById('flow-badge');
+            let paymentData = serverData;
+
+            // Display additional data from server-side model if present
+            if (serverData && serverData.additionalData) {
+                displayAdditionalData(serverData.additionalData, container);
+            }
+
+            // If no server data present or only basic server data, try sessionStorage for additional details
+            const hasServerData = serverData && (serverData.pspReference || serverData.merchantReference || serverData.additionalData);
+            if (!hasServerData) {
+                const storedResult = sessionStorage.getItem('paymentResult');
+                if (storedResult) {
+                    try {
+                        paymentData = JSON.parse(storedResult);
+
+                        // Display basic payment information
+                        displayBasicPaymentInfo(paymentData, container);
+
+                        // Display any additional data
+                        if (paymentData.additionalData) {
+                            displayAdditionalData(paymentData.additionalData, container);
+                        }
+
+                        // Clear storage after using it
+                        sessionStorage.removeItem('paymentResult');
+                    } catch (err) {
+                        console.error('Error parsing payment result:', err);
+                    }
+                }
+            }
+
+            // Update flow badge based on data
+            if (paymentData && paymentData.flowType === 'advanced') {
+                flowBadge.textContent = 'Advanced Flow';
+            }
+            
+            // Flow type is determined by the URL path - sessions flow uses /success
+            // Advanced flow uses /advanced/result, so this is always sessions flow
+        });
+
+        // Helper function to display basic payment info
+        function displayBasicPaymentInfo(data, container) {
+            if (data.resultCode) {
+                addDetailRow(container, 'Result Code', data.resultCode);
+            }
+            if (data.pspReference) {
+                addDetailRow(container, 'PSP Reference', data.pspReference);
+            }
+            if (data.merchantReference) {
+                addDetailRow(container, 'Merchant Reference', data.merchantReference);
+            }
+            
+            // Add flow type based on stored data
+            let flowType = 'Sessions Flow'; // Default
+            if (data && data.flowType === 'advanced') {
+                flowType = 'Advanced Flow';
+            } else if (data && data.flowType === 'sessions') {
+                flowType = 'Sessions Flow';
+            }
+            addDetailRow(container, 'Flow Type', flowType);
+        }
+
+        // Helper function to display additional data
+        function displayAdditionalData(additionalData, container) {
+            for (const [key, value] of Object.entries(additionalData)) {
+                if (key && value) {
+                    addDetailRow(container, key, value);
+                }
+            }
+        }
+
+        // Helper function to add a detail row
+        function addDetailRow(container, label, value) {
+            const row = document.createElement('div');
+            row.className = 'detail-row';
+            row.innerHTML = `
+                <span class="detail-label">${label}:</span>
+                <span class="detail-value">${value}</span>
+            `;
+            container.appendChild(row);
+        }
+    </script>
+</body>
+</html>

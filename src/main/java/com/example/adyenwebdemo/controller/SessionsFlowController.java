@@ -6,8 +6,10 @@ import com.example.adyenwebdemo.model.AdyenPaymentDetailsResponse;
 import com.example.adyenwebdemo.model.SessionsFlowRequest;
 import com.example.adyenwebdemo.model.SessionsFlowResponse;
 import com.example.adyenwebdemo.model.ThreeDSDetailsRequest;
+import com.example.adyenwebdemo.config.AdyenConfig;
 import com.example.adyenwebdemo.service.SessionsFlowService;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -27,6 +29,7 @@ import java.util.Map;
 public class SessionsFlowController {
 
     private final SessionsFlowService sessionsFlowService;
+    private final AdyenConfig adyenConfig;
 
     @Value("${adyen.client.key}")
     private String clientKey;
@@ -175,21 +178,14 @@ public class SessionsFlowController {
     @PostMapping("/api/sessions")
     @ResponseBody
     public ResponseEntity<SessionsFlowResponse> createPaymentSession(
-            @RequestBody SessionsFlowRequest paymentRequest, 
+            @Valid @RequestBody SessionsFlowRequest paymentRequest,
             HttpServletRequest request) {
-        // Manual validation
-        if (paymentRequest.getShopperReference() == null || paymentRequest.getShopperReference().trim().isEmpty()) {
-            log.error("Missing required field: shopperReference");
-            return ResponseEntity.badRequest().build();
-        }
-
         try {
             log.info("Creating payment session: {}", paymentRequest);
 
             // Add a reference if none provided
             if (paymentRequest.getReturnUrl() == null) {
-                paymentRequest.setReturnUrl(request.getScheme() + "://" + 
-                        request.getServerName() + ":" + request.getServerPort() + "/success");
+                paymentRequest.setReturnUrl(adyenConfig.getBaseUrl() + "/success");
             }
 
             SessionsFlowResponse response = sessionsFlowService.createPaymentSession(paymentRequest);
@@ -220,6 +216,10 @@ public class SessionsFlowController {
     @ResponseBody
     public ResponseEntity<AdyenPaymentDetailsResponse> paymentDetails(
             @RequestBody RedirectDetailsRequest detailsRequest) {
+        if (detailsRequest == null || detailsRequest.getRedirectResult() == null
+                || detailsRequest.getRedirectResult().isBlank()) {
+            throw new IllegalArgumentException("redirectResult is required");
+        }
         try {
             log.info("Submitting payment details: {}", detailsRequest);
             AdyenPaymentDetailsResponse response = sessionsFlowService.submitPaymentDetails(detailsRequest);
@@ -239,6 +239,10 @@ public class SessionsFlowController {
     @ResponseBody
     public ResponseEntity<AdyenPaymentDetailsResponse> threeDSDetails(
             @RequestBody ThreeDSDetailsRequest detailsRequest) {
+        if (detailsRequest == null || detailsRequest.getThreeDSResult() == null
+                || detailsRequest.getThreeDSResult().isBlank()) {
+            throw new IllegalArgumentException("threeDSResult is required");
+        }
         try {
             log.info("Submitting 3DS details: {}", detailsRequest);
             AdyenPaymentDetailsResponse response = sessionsFlowService.submit3DSDetails(detailsRequest);
@@ -261,9 +265,8 @@ public class SessionsFlowController {
             String sessionId = request.get("sessionId");
             String sessionResult = request.get("sessionResult");
             
-            if (sessionId == null || sessionResult == null) {
-                log.error("Missing sessionId or sessionResult in request");
-                return ResponseEntity.badRequest().build();
+            if (sessionId == null || sessionId.isBlank() || sessionResult == null || sessionResult.isBlank()) {
+                throw new IllegalArgumentException("sessionId and sessionResult are required");
             }
             
             log.info("Getting session result for session: {}", sessionId);

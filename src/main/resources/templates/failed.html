@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Payment Failed - Adyen Web Demo</title>
-    <link rel="stylesheet" href="/css/styles.css">
+    <link rel="stylesheet" th:href="@{/css/styles.css}">
     <style>
         .result-container {
             max-width: 600px;
@@ -138,12 +138,12 @@
         </div>
 
         <div class="actions">
-            <a href="/" class="btn btn-primary">Try Again</a>
-            <a href="/" class="btn btn-secondary">Back to Flow Selection</a>
+            <a th:href="@{/}" class="btn btn-primary">Try Again</a>
+            <a th:href="@{/}" class="btn btn-secondary">Back to Flow Selection</a>
         </div>
     </div>
 
-    <script>
+    <script th:inline="javascript">
     document.addEventListener('DOMContentLoaded', () => {
         const container = document.getElementById('payment-details-container');
         const clientError = document.getElementById('client-error');
