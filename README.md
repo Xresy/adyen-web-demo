@@ -2,6 +2,8 @@
 
 A comprehensive Spring Boot application demonstrating Adyen payment integration with both **Sessions Flow** and **Advanced Flow** using the Adyen Web SDK v6.6.0.
 
+**Live demo:** https://desongzhu.com/demo (Adyen TEST environment)
+
 ## Features
 
 ### 🚀 Dual Payment Flow Support
@@ -20,13 +22,14 @@ A comprehensive Spring Boot application demonstrating Adyen payment integration 
 - Clean separation of concerns (MVC pattern)
 - Modern, responsive UI with Adyen green theme
 - Modal-based payment experience
-- Comprehensive logging with full JSON serialization
-- Production-ready error handling and validation
+- Desensitized logging (full request/response JSON at debug level only)
+- Input validation with JSON error responses (`{error, message}`; 400 for bad input, 502 for Adyen upstream errors)
+- Context-path safe: the same build runs at `http://localhost:8080` locally and under a sub-path (e.g. `/demo`) behind a reverse proxy
 
 ## Technology Stack
 
 - **Java 17**
-- **Spring Boot 3.2.4**
+- **Spring Boot 3.5.16**
 - **Adyen Java API Library 39.0.0**
 - **Adyen Web SDK 6.6.0**
 - **Thymeleaf** templates
@@ -39,7 +42,8 @@ src/main/java/com/example/adyenwebdemo/
 ├── config/          # Application configuration
 ├── controller/      # REST and MVC controllers
 │   ├── SessionsFlowController.java
-│   └── AdvancedFlowController.java
+│   ├── AdvancedFlowController.java
+│   └── ApiExceptionHandler.java  # JSON error responses (400/502/500)
 ├── model/           # Data models/DTOs
 ├── service/         # Business logic services
 │   ├── SessionsFlowService.java
@@ -56,7 +60,9 @@ src/main/resources/
 │   ├── advanced-flow.html
 │   ├── success.html
 │   ├── failed.html
-│   └── pending.html
+│   ├── pending.html
+│   ├── advanced-success.html
+│   └── advanced-failed.html
 └── application.properties
 ```
 
@@ -80,13 +86,31 @@ adyen.api.environment=TEST
 # Build the application
 ./mvnw clean package
 
-# Run the application
+# Run locally (http://localhost:8080)
 ./mvnw spring-boot:run
+```
+
+To run under a sub-path behind a reverse proxy (as in the live demo), set the
+context path and the public base URL — `app.base.url` is used to derive the
+payment `origin` and fallback `returnUrl`, so it must match how shoppers reach
+the app:
+
+```bash
+java -jar target/adyen-web-demo-2.1.0.jar \
+  --server.servlet.context-path=/demo \
+  --app.base.url=https://desongzhu.com/demo
 ```
 
 ### 3. Access the Application
 
 Navigate to `http://localhost:8080` to access the flow selection page.
+
+### Amounts
+
+The amount input on both flow pages is in **major units** (e.g. `10.00` for
+€10.00, decimals supported) and defaults to `10.00`. The frontend converts
+once to **minor units**; API request bodies therefore carry `amount` in minor
+units (e.g. `1000` for €10.00), matching Adyen's API convention.
 
 ## Payment Flows
 
@@ -122,22 +146,43 @@ Navigate to `http://localhost:8080` to access the flow selection page.
 
 ## API Endpoints
 
+Paths below are relative to the context path (empty locally, `/demo` in the live demo).
+
 ### Sessions Flow
-- `GET /sessions-flow` - Payment form page
-- `POST /api/sessions-flow/create-session` - Create payment session
-- `POST /api/sessions-flow/session-result` - Get session result
-- `POST /api/sessions-flow/payment-details` - Handle redirect results
+- `GET /` - Flow selection page
+- `GET /sessions` - Sessions flow page
+- `POST /api/sessions` - Create payment session
+- `POST /api/sessions/result` - Get session result
+- `POST /api/payments/details` - Handle redirect results
+- `POST /api/payments/3DSDetails` - Handle 3DS results
+- `POST /api/payments/webhook` - Webhook receiver (HMAC verification not yet implemented)
+- `GET /success`, `GET /failed`, `GET /pending`, `GET /result` - Result pages
 
 ### Advanced Flow
-- `GET /advanced-flow` - Payment form page
-- `POST /api/advanced-flow/payment-methods` - Get available payment methods
-- `POST /api/advanced-flow/payments` - Process payment
-- `POST /api/advanced-flow/payment-details` - Handle additional payment actions
+- `GET /advanced` - Advanced flow page
+- `POST /advanced/api/paymentMethods` - Get available payment methods
+- `POST /advanced/api/payments` - Process payment
+- `POST /advanced/api/payments/details` - Handle additional payment actions (all detail fields are passed through)
+- `GET /advanced/result`, `GET /advanced/success`, `GET /advanced/failed` - Result pages
+
+### Error Responses
+
+API errors return JSON: `{"error": "...", "message": "..."}` — `400` for
+invalid input, `502` for Adyen upstream errors, `500` otherwise.
 
 ## Logging
 
-The application provides comprehensive logging for all Adyen API interactions:
+Logging is desensitized by default: info level logs key fields only (merchant
+account, amount, result codes). Full request/response JSON, `paymentData` and
+webhook payloads are logged at **debug** level only — enable debug locally when
+you need the raw payloads, and keep it off in shared/public deployments.
 
+Example (info level):
+
+```
+=== ADYEN SESSIONS API REQUEST ===
+Merchant Account: YourMerchantAccount
+Amount: 1000 EUR (minor units, i.e. €10.00)
 ```
 === ADYEN SESSIONS API REQUEST ===
 Merchant Account: YourMerchantAccount
@@ -163,7 +208,7 @@ Full Response JSON: {...}
 
 ## Development
 
-- Uses Spring Boot DevTools for hot reloading
+- Spring Boot DevTools is not bundled in the production jar
 - Comprehensive error handling and validation
 - Clean separation between Sessions and Advanced flows
 - Production-ready logging and monitoring
@@ -175,6 +220,24 @@ Full Response JSON: {...}
 - Set up proper logging and monitoring
 - Use environment-specific configuration
 - Implement rate limiting and request validation
+
+## Changelog
+
+### v2.1.0 (2026-12-22)
+- Context-path-safe URLs (Thymeleaf `@{}` + JS context path): same build runs on localhost and under `/demo`
+- Payment `origin` and fallback `returnUrl` derived from `app.base.url` config instead of hardcoded localhost
+- Amount semantics fixed: input in major units (default 10.00, decimals supported), API amounts in minor units; Drop-in display now matches the charged amount
+- Input validation with JSON error responses (`{error, message}`; 400/502/500) instead of empty 400s and NPEs
+- Advanced flow: added `onPaymentCompleted`/`onPaymentFailed` callbacks and advanced success/failed result pages
+- Additional-details handling passes through all detail fields instead of only `threeDSResult`
+- Sessions flow: unknown result goes to a polling pending page instead of the success page; `AUTHENTICATED` (3DS passed) is treated as an intermediate state, only `AUTHORISED` counts as success
+- Fixed failed/pending templates referencing a missing `flowType` field
+- Log desensitization: full JSON payloads moved to debug level
+- Spring Boot 3.2.4 → 3.5.16; DevTools removed from the production jar
+- Live demo deployed at https://desongzhu.com/demo
+
+### v2.0.0
+- Previous release (Sessions + Advanced dual flow)
 
 ## Resources
 
